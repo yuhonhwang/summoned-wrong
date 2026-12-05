@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summoned Wrong — an interactive story where you decide</title>
+<meta name="description" content="An original interactive fantasy story. You were summoned to the wrong side. Play the prologue free.">
+<style>
+  :root { --bg:#0e0f13; --card:#171922; --fg:#ecebf2; --mute:#9a98a8; --acc:#f2c14e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 Georgia, "Times New Roman", serif; }
+  main { max-width:640px; margin:0 auto; padding:32px 18px 64px; }
+  h1 { font-size:30px; margin:0 0 4px; }
+  .tag { color:var(--mute); margin:0 0 24px; font-family:system-ui, sans-serif; font-size:14px; }
+  .card { background:var(--card); border-radius:12px; padding:20px; margin-bottom:16px; }
+  #story-text { white-space:pre-line; min-height:120px; }
+  .choices button, .intent button, form button { display:block; width:100%; text-align:left; margin:8px 0 0; padding:12px 14px;
+    background:#22252f; color:var(--fg); border:1px solid #2e3240; border-radius:8px; font:inherit; cursor:pointer; }
+  .choices button:hover, .intent button:hover { border-color:var(--acc); }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  .row input { flex:1; padding:10px 12px; border-radius:8px; border:1px solid #2e3240; background:#0e0f13; color:var(--fg); font:inherit; }
+  .row button { width:auto; margin:0; }
+  .small { color:var(--mute); font-size:13px; font-family:system-ui, sans-serif; }
+  .hidden { display:none; }
+  .acc { color:var(--acc); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Summoned Wrong</h1>
+  <p class="tag">An original interactive fantasy. You type what you do — the story follows. 18+ readers. Free prologue.</p>
+
+  <section class="card" id="play">
+    <div id="story-text"></div>
+    <div class="choices" id="choices"></div>
+    <form class="row" id="custom-form" novalidate>
+      <input id="custom-input" type="text" maxlength="280" placeholder="Or write your own move…" aria-label="Write your own move">
+      <button type="submit">Do it</button>
+    </form>
+    <p class="small" id="custom-note"></p>
+  </section>
+
+  <section class="card hidden" id="gate">
+    <h2>Chapter 1 continues in the full version</h2>
+    <p>In the full story, an AI writes what happens next based on <em>anything</em> you type — no fixed options. Every choice changes who trusts you.</p>
+    <p class="acc">Founder Pack: 1,000 story credits (~100 scenes) for $9, one-time. Credits never expire.</p>
+    <div class="intent">
+      <button type="button" data-intent="yes">I'd buy the $9 Founder Pack at launch</button>
+      <button type="button" data-intent="free">I'd only play the free daily credits</button>
+      <button type="button" data-intent="no">Not for me</button>
+    </div>
+    <p class="small" id="intent-note"></p>
+    <form class="row" id="wl-form" novalidate>
+      <input id="wl-email" type="email" required placeholder="you@example.com" aria-label="Email">
+      <button type="submit">Notify me at launch</button>
+    </form>
+    <p class="small" id="wl-note">No payment is taken now. We'll email you once when Chapter 1 opens.</p>
+  </section>
+
+  <p class="small">AI-assisted fiction. All characters are original. Not affiliated with any existing anime, manga or game.</p>
+</main>
+<script src="config.js"></script>
+<script src="story.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

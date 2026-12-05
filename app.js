@@ -1,0 +1,77 @@
+(function () {
+  "use strict";
+  var cfg = window.VTV_CONFIG || {};
+  var S = window.Story;
+  var state = S.initial();
+  var src = new URLSearchParams(location.search).get("utm_source") || "direct";
+
+  function send(event, data) {
+    var payload = Object.assign({ event: event, src: src, path: state.path.join(">"), ts: new Date().toISOString() }, data || {});
+    try {
+      var log = JSON.parse(localStorage.getItem("sw_events") || "[]");
+      log.push(payload);
+      localStorage.setItem("sw_events", JSON.stringify(log.slice(-200)));
+    } catch (e) { /* storage blocked */ }
+    if (!cfg.endpoint) return Promise.resolve(false);
+    return fetch(cfg.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function render() {
+    var node = S.getNode(state.node);
+    $("story-text").textContent = node.text;
+    var box = $("choices");
+    box.innerHTML = "";
+    node.choices.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = c.label;
+      b.addEventListener("click", function () {
+        state = S.choose(state, c.id);
+        send("choice", { choice: c.id });
+        render();
+      });
+      box.appendChild(b);
+    });
+    if (node.end) {
+      $("custom-form").classList.add("hidden");
+      $("gate").classList.remove("hidden");
+      send("reached_gate");
+    }
+  }
+
+  $("custom-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var t = S.sanitizeCustom($("custom-input").value);
+    if (!t) return;
+    state = S.addCustom(state, t);
+    send("custom_move", { text: t });
+    $("custom-input").value = "";
+    $("custom-note").textContent = "Noted. In the full version the story would follow that move. For the prologue, pick a path above.";
+  });
+
+  document.querySelectorAll("[data-intent]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      send("intent", { intent: b.getAttribute("data-intent") });
+      $("intent-note").textContent = "Thanks — that helps us decide whether to build Chapter 1.";
+    });
+  });
+
+  $("wl-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("wl-email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $("wl-note").textContent = "Please enter a valid email."; return; }
+    send("waitlist", { email: email }).then(function () {
+      $("wl-note").textContent = "You're on the list. See you in Chapter 1.";
+      $("wl-email").value = "";
+    });
+  });
+
+  send("view");
+  render();
+})();
