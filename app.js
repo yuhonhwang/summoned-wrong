@@ -3,9 +3,23 @@
   var cfg = window.VTV_CONFIG || {};
   var S = window.Story;
   var state = S.initial();
-  var src = new URLSearchParams(location.search).get("utm_source") || "direct";
+  var src = (new URLSearchParams(location.search).get("utm_source") || "direct").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) || "direct";
+
+  // Anonymous counters (no personal data): one count per browser per event, total and per traffic source.
+  var COUNTED = { view: "v", reached_gate: "g", intent: "i", waitlist: "w", custom_move: "c" };
+  function count(event, data) {
+    var base = cfg.counter, k = COUNTED[event];
+    if (!base || !k) return;
+    if (event === "intent") k += "_" + data.intent;
+    var flag = "sw_counted_" + k;
+    try { if (localStorage.getItem(flag)) return; localStorage.setItem(flag, "1"); } catch (e) { /* count anyway */ }
+    [k, k + "_" + src].forEach(function (key) {
+      fetch(base + key, { mode: "cors", keepalive: true }).catch(function () {});
+    });
+  }
 
   function send(event, data) {
+    count(event, data || {});
     var payload = Object.assign({ event: event, src: src, path: state.path.join(">"), ts: new Date().toISOString() }, data || {});
     try {
       var log = JSON.parse(localStorage.getItem("sw_events") || "[]");

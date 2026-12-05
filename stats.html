@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Summoned Wrong · 7 天数据</title>
+<style>
+  :root { color-scheme: light dark; --ok:#1a7f37; --bad:#c62828; --mut:#888; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .mut { color: var(--mut); font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 18px 0; }
+  .kpi { border: 1px solid #8884; border-radius: 10px; padding: 12px; }
+  .kpi b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #8883; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  button { font: inherit; padding: 4px 12px; }
+</style>
+</head>
+<body>
+<h1>Summoned Wrong · 7 天测试数据</h1>
+<div class="mut">每个浏览器每种动作只算 1 次（近似独立访客）。邮箱明细在 Formspree 后台。<span id="ts"></span> <button id="reload">刷新</button></div>
+<div class="kpis" id="kpis"></div>
+<table>
+  <thead><tr><th>来源</th><th>访客</th><th>到达付费页</th><th>到达率</th><th>愿买 $9</th><th>意向率</th><th>邮箱</th><th>自由输入</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p class="mut">及格线：访客 ≥300 · 到达率 ≥40% · 「$9 我会买」≥8%（按到达付费页人数）· 邮箱 ≥30。来源 selftest 是测试数据，已从合计里扣掉。</p>
+<script src="config.js"></script>
+<script>
+(function () {
+  var GET = window.VTV_CONFIG.counterGet;
+  var SOURCES = ["direct", "tt1", "tt2", "tt3", "tt4", "tt5", "tt6", "ig1", "ig2", "ig3", "reddit1", "reddit2", "selftest"];
+  var METRICS = ["v", "g", "i_yes", "w", "c"];
+  function get(key) {
+    return fetch(GET + key).then(function (r) { return r.ok ? r.json() : { value: 0 }; })
+      .then(function (j) { return j.value || 0; }).catch(function () { return 0; });
+  }
+  function pct(a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "—"; }
+  function load() {
+    var jobs = [];
+    SOURCES.forEach(function (s) { METRICS.forEach(function (m) { jobs.push(get(m + "_" + s).then(function (v) { return [s, m, v]; })); }); });
+    METRICS.forEach(function (m) { jobs.push(get(m).then(function (v) { return ["_all", m, v]; })); });
+    Promise.all(jobs).then(function (res) {
+      var d = {}, tot = {}, known = {};
+      res.forEach(function (x) { (d[x[0]] = d[x[0]] || {})[x[1]] = x[2]; });
+      // Totals come from the source-less counters, so unknown utm sources are still included.
+      METRICS.forEach(function (m) {
+        known[m] = 0;
+        SOURCES.forEach(function (s) { if (s !== "selftest") known[m] += d[s][m]; });
+        tot[m] = Math.max(0, d._all[m] - d.selftest[m]);
+      });
+      d.other = {};
+      METRICS.forEach(function (m) { d.other[m] = Math.max(0, tot[m] - known[m]); });
+      var rowsList = SOURCES.slice(0, -1).concat(["other", "selftest"]);
+      var kp = [
+        ["访客", tot.v, tot.v >= 300, "≥300"],
+        ["到达率", pct(tot.g, tot.v), tot.v && tot.g / tot.v >= 0.4, "≥40%"],
+        ["$9 意向率", pct(tot.i_yes, tot.g), tot.g && tot.i_yes / tot.g >= 0.08, "≥8%"],
+        ["邮箱", tot.w, tot.w >= 30, "≥30"]
+      ];
+      document.getElementById("kpis").innerHTML = kp.map(function (k) {
+        return '<div class="kpi">' + k[0] + '<b class="' + (k[2] ? "ok" : "bad") + '">' + k[1] + '</b><span class="mut">目标 ' + k[3] + '</span></div>';
+      }).join("");
+      document.getElementById("rows").innerHTML = rowsList.filter(function (s) { return d[s] && d[s].v; }).map(function (s) {
+        var r = d[s];
+        return "<tr><td>" + s + "</td><td>" + r.v + "</td><td>" + r.g + "</td><td>" + pct(r.g, r.v) + "</td><td>" + r.i_yes + "</td><td>" + pct(r.i_yes, r.g) + "</td><td>" + r.w + "</td><td>" + r.c + "</td></tr>";
+      }).join("") || '<tr><td colspan="8" class="mut">还没有访客</td></tr>';
+      document.getElementById("ts").textContent = "更新于 " + new Date().toLocaleString();
+    });
+  }
+  document.getElementById("reload").onclick = load;
+  load();
+})();
+</script>
+</body>
+</html>
