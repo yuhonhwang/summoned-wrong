@@ -59,7 +59,7 @@
   function pct(a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "—"; }
   function load() {
     failed = 0;
-    document.getElementById("ts").textContent = "读取中…（约 10–20 秒）";
+    document.getElementById("ts").textContent = "读取中…（约半分钟，计数服务有限流）";
     var tasks = [];
     SOURCES.forEach(function (s) { METRICS.forEach(function (m) { tasks.push(function () { return get(m + "_" + s).then(function (v) { return [s, m, v]; }); }); }); });
     pool(tasks, 3).then(function (res) {
