@@ -33,29 +33,39 @@
 <script>
 (function () {
   var GET = window.VTV_CONFIG.counterGet;
-  var SOURCES = ["direct", "tt1", "tt2", "tt3", "tt4", "tt5", "tt6", "ig1", "ig2", "ig3", "reddit1", "reddit2", "selftest"];
+  // Must match KNOWN_SRC in app.js, plus "other".
+  var SOURCES = ["direct", "tt1", "tt2", "tt3", "tt4", "tt5", "tt6", "ig1", "ig2", "ig3", "reddit1", "reddit2", "other", "selftest"];
   var METRICS = ["v", "g", "i_yes", "w", "c"];
-  function get(key) {
-    return fetch(GET + key).then(function (r) { return r.ok ? r.json() : { value: 0 }; })
-      .then(function (j) { return j.value || 0; }).catch(function () { return 0; });
+  var failed = 0;
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // The counter service rate-limits bursts: retry, and report failures instead of showing 0.
+  function get(key, tries) {
+    tries = tries || 0;
+    return fetch(GET + key).then(function (r) { return r.json(); }).then(function (j) {
+      if (typeof j.value === "number") return j.value;
+      if (/not found/i.test(j.error || "")) return 0;
+      throw new Error(j.error || "bad response");
+    }).catch(function () {
+      if (tries < 4) return wait(1200 * (tries + 1)).then(function () { return get(key, tries + 1); });
+      failed++; return 0;
+    });
+  }
+  function pool(tasks, n) {
+    var out = new Array(tasks.length), i = 0;
+    function next() { if (i >= tasks.length) return Promise.resolve(); var j = i++; return tasks[j]().then(function (v) { out[j] = v; return next(); }); }
+    var runners = []; for (var k = 0; k < n; k++) runners.push(next());
+    return Promise.all(runners).then(function () { return out; });
   }
   function pct(a, b) { return b ? (100 * a / b).toFixed(1) + "%" : "—"; }
   function load() {
-    var jobs = [];
-    SOURCES.forEach(function (s) { METRICS.forEach(function (m) { jobs.push(get(m + "_" + s).then(function (v) { return [s, m, v]; })); }); });
-    METRICS.forEach(function (m) { jobs.push(get(m).then(function (v) { return ["_all", m, v]; })); });
-    Promise.all(jobs).then(function (res) {
-      var d = {}, tot = {}, known = {};
-      res.forEach(function (x) { (d[x[0]] = d[x[0]] || {})[x[1]] = x[2]; });
-      // Totals come from the source-less counters, so unknown utm sources are still included.
-      METRICS.forEach(function (m) {
-        known[m] = 0;
-        SOURCES.forEach(function (s) { if (s !== "selftest") known[m] += d[s][m]; });
-        tot[m] = Math.max(0, d._all[m] - d.selftest[m]);
-      });
-      d.other = {};
-      METRICS.forEach(function (m) { d.other[m] = Math.max(0, tot[m] - known[m]); });
-      var rowsList = SOURCES.slice(0, -1).concat(["other", "selftest"]);
+    failed = 0;
+    document.getElementById("ts").textContent = "读取中…（约 10–20 秒）";
+    var tasks = [];
+    SOURCES.forEach(function (s) { METRICS.forEach(function (m) { tasks.push(function () { return get(m + "_" + s).then(function (v) { return [s, m, v]; }); }); }); });
+    pool(tasks, 3).then(function (res) {
+      var d = {}, tot = { v: 0, g: 0, i_yes: 0, w: 0, c: 0 };
+      res.forEach(function (x) { (d[x[0]] = d[x[0]] || {})[x[1]] = x[2]; if (x[0] !== "selftest") tot[x[1]] += x[2]; });
+      var rowsList = SOURCES;
       var kp = [
         ["访客", tot.v, tot.v >= 300, "≥300"],
         ["到达率", pct(tot.g, tot.v), tot.v && tot.g / tot.v >= 0.4, "≥40%"],
@@ -69,7 +79,8 @@
         var r = d[s];
         return "<tr><td>" + s + "</td><td>" + r.v + "</td><td>" + r.g + "</td><td>" + pct(r.g, r.v) + "</td><td>" + r.i_yes + "</td><td>" + pct(r.i_yes, r.g) + "</td><td>" + r.w + "</td><td>" + r.c + "</td></tr>";
       }).join("") || '<tr><td colspan="8" class="mut">还没有访客</td></tr>';
-      document.getElementById("ts").textContent = "更新于 " + new Date().toLocaleString();
+      document.getElementById("ts").textContent = "更新于 " + new Date().toLocaleString() +
+        (failed ? "　⚠ 有 " + failed + " 项没读到（计数服务限流），数字可能偏低，过一分钟再点刷新" : "");
     });
   }
   document.getElementById("reload").onclick = load;

@@ -4,6 +4,9 @@
   var S = window.Story;
   var state = S.initial();
   var src = (new URLSearchParams(location.search).get("utm_source") || "direct").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) || "direct";
+  // Counters only know these sources (keeps one request per event); anything else is "other".
+  var KNOWN_SRC = ["direct", "tt1", "tt2", "tt3", "tt4", "tt5", "tt6", "ig1", "ig2", "ig3", "reddit1", "reddit2", "selftest"];
+  var csrc = KNOWN_SRC.indexOf(src) >= 0 ? src : "other";
 
   // Anonymous counters (no personal data): one count per browser per event, total and per traffic source.
   var COUNTED = { view: "v", reached_gate: "g", intent: "i", waitlist: "w", custom_move: "c" };
@@ -13,9 +16,7 @@
     if (event === "intent") k += "_" + data.intent;
     var flag = "sw_counted_" + k;
     try { if (localStorage.getItem(flag)) return; localStorage.setItem(flag, "1"); } catch (e) { /* count anyway */ }
-    [k, k + "_" + src].forEach(function (key) {
-      fetch(base + key, { mode: "cors", keepalive: true }).catch(function () {});
-    });
+    fetch(base + k + "_" + csrc, { mode: "cors", keepalive: true }).catch(function () {});
   }
 
   function send(event, data) {
