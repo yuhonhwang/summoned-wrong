@@ -12,7 +12,9 @@
       log.push(payload);
       localStorage.setItem("sw_events", JSON.stringify(log.slice(-200)));
     } catch (e) { /* storage blocked */ }
-    if (!cfg.endpoint) return Promise.resolve(false);
+    // Formspree free tier has a small monthly quota: only send the events that decide the test.
+    var REMOTE = { intent: 1, waitlist: 1, custom_move: 1 };
+    if (!cfg.endpoint || !REMOTE[event]) return Promise.resolve(false);
     return fetch(cfg.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
